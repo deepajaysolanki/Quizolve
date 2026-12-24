@@ -1,7 +1,7 @@
+import os
 from pathlib import Path
 from decouple import config, Csv
 import dj_database_url
-import os, dj_database_url
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -86,43 +86,35 @@ TEMPLATES = [
 WSGI_APPLICATION = 'myproject.wsgi.application'
 
 
-DATABASES = {
-    'default': dj_database_url.config(
-        # This tells Django to use the Render DATABASE_URL if it exists, or fall back to local SQLite.
-        default=f"sqlite:///{os.path.join(BASE_DIR, 'db.sqlite3')}",
-        conn_max_age=600,
-        ssl_require=bool(os.environ.get('DATABASE_URL'))
-    )
-}
+DATABASE_URL = config('DATABASE_URL', default='')
 
-# INTELLIGENT DATABASE SWITCH
-if config('RENDER', default=False, cast=bool):
-    # YES -> Use PostgreSQL (Render automatically provides DATABASE_URL)
-    DATABASES['default'] = dj_database_url.config(conn_max_age=600, ssl_require=True)
-    
-    # Enable Compressed Static Files (Crucial for CSS)
-    STATICFILES_STORAGE = 'whitenoise.storage.StaticFilesStorage'
-    DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
-
-    # Sequirity settings for production on Render
-    SECURE_SSL_REDIRECT = False            
-    SESSION_COOKIE_SECURE = True            
-    CSRF_COOKIE_SECURE = True               
-    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-
+if DATABASE_URL:
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+            ssl_require=True,
+        )
+    }
 else:
-    # NO -> Use MySQL (Your local setup)
-    DATABASES['default'] = {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': config('DB_NAME'),
-        'USER': config('DB_USER'),
-        'PASSWORD': config('DB_PASSWORD'),
-        'HOST': config('DB_HOST'),
-        'PORT': config('DB_PORT', cast=int),
-        'OPTIONS': {
-            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'"
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
         }
     }
+
+# Use PostgreSQL (Render automatically provides DATABASE_URL)
+DATABASES['default'] = dj_database_url.config(conn_max_age=600, ssl_require=True)    
+# Enable Compressed Static Files (Crucial for CSS)
+STATICFILES_STORAGE = 'whitenoise.storage.StaticFilesStorage'
+DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
+
+# Sequirity settings for production on Render
+SECURE_SSL_REDIRECT = False            
+SESSION_COOKIE_SECURE = True            
+CSRF_COOKIE_SECURE = True               
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 AUTH_PASSWORD_VALIDATORS = [
     {
