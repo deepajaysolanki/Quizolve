@@ -234,4 +234,14 @@ EMAIL_HOST_PASSWORD = os.getenv('GMAIL_APP_PASSWORD')
 # Resend uses this default address for testing without a custom domain
 DEFAULT_FROM_EMAIL = f"Quizolve <{os.getenv('GMAIL_USER')}>"
 
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'loggers': {
+        'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False},
+    },
+}
+
                                                                                                                                                             
