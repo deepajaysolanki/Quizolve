@@ -4,23 +4,25 @@ import re
 import time
 from django.conf import settings
 
-API_KEY = settings.GROQ_API_KEY
-
 def call_groq_ai(prompt_text):
     """
-    Sends a request to Groq's API using a chain of fallback models.
+    Sends a request to Groq's API using a chain of current fallback models.
     """
+    api_key = getattr(settings, "GROQ_API_KEY", None)
+    if not api_key:
+        print("Error: GROQ_API_KEY is missing.")
+        return None
+
     models_to_try = [
-        "llama-3.3-70b-versatile",  # Smartest
-        "llama-3.1-8b-instant",     # Fastest
-        "mixtral-8x7b-32768"        # Reliable Backup
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b",
     ]
-    
+
     url = "https://api.groq.com/openai/v1/chat/completions"
-    
     headers = {
-        "Authorization": f"Bearer {API_KEY}",
-        "Content-Type": "application/json"
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
     }
 
     for model in models_to_try:
@@ -28,30 +30,29 @@ def call_groq_ai(prompt_text):
             "model": model,
             "messages": [
                 {"role": "system", "content": "You are a helpful quiz generator. Output ONLY valid JSON."},
-                {"role": "user", "content": prompt_text}
+                {"role": "user", "content": prompt_text},
             ],
-            "temperature": 0.5 
+            "temperature": 0.5,
         }
 
         try:
             print(f"Contacting Groq ({model})...")
-            response = requests.post(url, headers=headers, json=payload)
-            
+            response = requests.post(url, headers=headers, json=payload, timeout=30)
+
             if response.status_code == 200:
                 print(f"AI Success with {model}!")
                 return response.json()
-            elif response.status_code in [400, 404]:
-                print(f"{model} unavailable. Switching to next model...")
-                continue 
-            elif response.status_code == 401:
-                print(f"Error 401: Invalid API Key.")
-                break 
-            else:
-                print(f"API Error {response.status_code}: {response.text}")
+            if response.status_code in [400, 404]:
+                print(f"{model} unavailable ({response.status_code}): {response.text}")
                 continue
+            if response.status_code == 401:
+                print("Error 401: Invalid API Key.")
+                break
 
+            print(f"API Error {response.status_code}: {response.text}")
         except Exception as e:
-            print(f"Connection Error: {e}")
+            print(f"Connection Error ({model}): {e}")
+
     return None
 
 def clean_json_text(text):
@@ -89,16 +90,15 @@ def generate_groq_response(topic_or_exam: str, num_questions: int, difficulty: s
     """
     
     data = call_groq_ai(prompt)
-    
-    if not data: return get_mock_questions(topic_or_exam, difficulty)
-    if not data: return "Something went wrong, please try again later."
-
+    if not data:
+        return get_mock_questions(topic_or_exam, difficulty)
     try:
-        text = data['choices'][0]['message']['content']
-        return json.loads(clean_json_text(text))
+        text = data["choices"][0]["message"]["content"]
+        parsed = json.loads(clean_json_text(text))
+        return parsed if isinstance(parsed, list) else get_mock_questions(topic_or_exam, difficulty)
     except Exception as e:
         print(f"Parsing Error: {e}")
-
+        return get_mock_questions(topic_or_exam, difficulty)
 
 # --- WRAPPER FUNCTIONS (MATCHING VIEWS.PY) ---
 
